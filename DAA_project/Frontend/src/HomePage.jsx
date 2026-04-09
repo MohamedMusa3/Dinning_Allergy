@@ -29,6 +29,16 @@ const HomePage = () => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [successMessage, setSuccessMessage] = useState('');
 
+  // ── Auth state ─────────────────────────────────────────────────────────────
+  const [loggedInUser, setLoggedInUser] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('daa_user')) || null; }
+    catch { return null; }
+  });
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [loginForm, setLoginForm] = useState({ email: '', password: '' });
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -93,6 +103,59 @@ const HomePage = () => {
     setError('');
     setSuccessMessage('');
     setShowPassword(false);
+  };
+
+  // ── Login modal helpers ───────────────────────────────────────────────────
+  const openLoginModal = () => {
+    setIsLoginModalOpen(true);
+    setLoginForm({ email: '', password: '' });
+    setLoginError('');
+  };
+
+  const closeLoginModal = () => {
+    setIsLoginModalOpen(false);
+    setLoginError('');
+  };
+
+  const handleLoginInput = e => {
+    const { name, value } = e.target;
+    setLoginForm(prev => ({ ...prev, [name]: value }));
+    if (loginError) setLoginError('');
+  };
+
+  const handleLogin = async e => {
+    e.preventDefault();
+    if (!loginForm.email || !loginForm.password) {
+      setLoginError('Please enter your email and password.');
+      return;
+    }
+    setLoginLoading(true);
+    setLoginError('');
+    try {
+      const res = await fetch('/api/users/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginForm.email.trim(), password: loginForm.password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || 'Invalid email or password.');
+        return;
+      }
+      const user = { firstName: data.firstName, lastName: data.lastName, token: data.token };
+      localStorage.setItem('daa_user', JSON.stringify(user));
+      setLoggedInUser(user);
+      closeLoginModal();
+    } catch {
+      setLoginError('Network error. Please try again.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('daa_user');
+    setLoggedInUser(null);
   };
 
   const handleInputChange = e => {
@@ -204,7 +267,13 @@ const HomePage = () => {
             <li className="nav-item"><a href="#about"    className="nav-link">About</a></li>
             <li className="nav-item"><a href="#features" className="nav-link">Features</a></li>
             <li className="nav-item"><a href="#contact"  className="nav-link">Contact</a></li>
-            <li className="nav-item"><a href="/login"    className="nav-link">Log In</a></li>
+            <li className="nav-item">
+              {loggedInUser ? (
+                <span className="nav-user-name">Hi, {loggedInUser.firstName}</span>
+              ) : (
+                <button className="nav-login-btn" onClick={openLoginModal}>Log In</button>
+              )}
+            </li>
           </ul>
           <div
             className={`hamburger ${menuOpen ? 'active' : ''}`}
@@ -228,9 +297,15 @@ const HomePage = () => {
             <p>Helping you enjoy safe, worry-free meals tailored to your dietary needs.</p>
             <div className="cta-buttons">
               <a href="#search" className="btn-primary">Search Restaurants</a>
-              <button className="btn-secondary" onClick={openModal} aria-label="Create Your Profile">
-                Create Your Profile
-              </button>
+              {loggedInUser ? (
+                <button className="btn-secondary" onClick={handleLogout}>
+                  Log Out
+                </button>
+              ) : (
+                <button className="btn-secondary" onClick={openModal} aria-label="Create Your Profile">
+                  Create Your Profile
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -401,6 +476,47 @@ const HomePage = () => {
             )}
           </div>
         </div>
+
+        {/* ── Login Modal ── */}
+        {isLoginModalOpen && (
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Login" onClick={e => { if (e.target.classList.contains('modal')) closeLoginModal(); }}>
+            <div className="modal-content">
+              <button className="close-btn" onClick={closeLoginModal} aria-label="Close">&times;</button>
+              <h2 className="modal-title">Welcome Back</h2>
+              <p className="modal-subtitle">Sign in to your account</p>
+              {loginError && <div className="error-message">{loginError}</div>}
+              <form onSubmit={handleLogin} noValidate>
+                <div className="form-group">
+                  <label htmlFor="login-email">Email Address</label>
+                  <input
+                    type="email"
+                    id="login-email"
+                    name="email"
+                    value={loginForm.email}
+                    onChange={handleLoginInput}
+                    placeholder="john.doe@example.com"
+                    autoComplete="email"
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="login-password">Password</label>
+                  <input
+                    type="password"
+                    id="login-password"
+                    name="password"
+                    value={loginForm.password}
+                    onChange={handleLoginInput}
+                    placeholder="Your password"
+                    autoComplete="current-password"
+                  />
+                </div>
+                <button type="submit" className="btn" disabled={loginLoading}>
+                  {loginLoading ? 'Signing in…' : 'Sign In'}
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
 
         {/* ── Features ── */}
         <section id="features" className="features" data-animate>
