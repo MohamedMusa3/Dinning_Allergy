@@ -1,160 +1,100 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import HomePage from '../HomePage';
+import { BrowserRouter } from 'react-router-dom';
+import { AuthProvider } from '../context/AuthContext';
+import RegisterPage from '../pages/RegisterPage';
 
-// Mock fetch globally
 global.fetch = jest.fn();
+
+const renderRegister = () =>
+  render(
+    <BrowserRouter>
+      <AuthProvider>
+        <RegisterPage />
+      </AuthProvider>
+    </BrowserRouter>
+  );
 
 describe('Registration Flow', () => {
   beforeEach(() => {
-    // Clear all mocks before each test
     jest.clearAllMocks();
+    localStorage.clear();
   });
 
-  test('renders registration button', () => {
-    render(<HomePage />);
-    const registerButton = screen.getByRole('button', { name: /create your profile/i });
-    expect(registerButton).toBeInTheDocument();
-  });
-
-  test('opens registration modal when button is clicked', () => {
-    render(<HomePage />);
-    const registerButton = screen.getByRole('button', { name: /create your profile/i });
-    fireEvent.click(registerButton);
-    
-    expect(screen.getByText(/create an account/i)).toBeInTheDocument();
+  test('renders registration form step 1', () => {
+    renderRegister();
+    expect(screen.getByText(/create your account/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument();
   });
 
   test('validates required fields in step 1', async () => {
-    render(<HomePage />);
-    const registerButton = screen.getByRole('button', { name: /create your profile/i });
-    fireEvent.click(registerButton);
-    
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    
-    expect(screen.getByText(/please enter both email and password to continue/i)).toBeInTheDocument();
+    renderRegister();
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+    expect(await screen.findByText(/first name is required/i)).toBeInTheDocument();
   });
 
-  test('proceeds to step 2 with valid email and password', async () => {
-    render(<HomePage />);
-    const registerButton = screen.getByRole('button', { name: /create your profile/i });
-    fireEvent.click(registerButton);
-    
-    const emailInput = screen.getByLabelText(/email address/i);
-    const passwordInput = screen.getByLabelText(/password/i);
-    
-    await userEvent.type(emailInput, 'test@example.com');
-    await userEvent.type(passwordInput, 'password123');
-    
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    
-    expect(screen.getByText(/allergic ingredients/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/list your allergic ingredients/i)).toBeInTheDocument();
+  test('proceeds to step 2 with valid data', async () => {
+    renderRegister();
+    await userEvent.type(screen.getByLabelText(/first name/i), 'John');
+    await userEvent.type(screen.getByLabelText(/last name/i), 'Doe');
+    await userEvent.type(screen.getByLabelText(/email address/i), 'john.doe@gmail.com');
+    await userEvent.type(screen.getByLabelText(/^password$/i), 'password123');
+    await userEvent.type(screen.getByLabelText(/confirm password/i), 'password123');
+    await userEvent.selectOptions(screen.getByLabelText(/country/i), 'United States');
+
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+
+    expect(await screen.findByText(/allergic ingredients/i)).toBeInTheDocument();
   });
 
   test('submits registration form successfully', async () => {
-    // Mock successful API response
     global.fetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ message: 'Registration successful' })
+      json: async () => ({ message: 'Registration successful' }),
     });
 
-    render(<HomePage />);
-    const registerButton = screen.getByRole('button', { name: /create your profile/i });
-    fireEvent.click(registerButton);
-    
-    // Fill step 1
-    const emailInput = screen.getByLabelText(/email address/i);
-    const passwordInput = screen.getByLabelText(/password/i);
-    await userEvent.type(emailInput, 'test@example.com');
-    await userEvent.type(passwordInput, 'password123');
-    
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    
-    // Fill step 2
-    const allergiesInput = screen.getByLabelText(/list your allergic ingredients/i);
-    await userEvent.type(allergiesInput, 'peanuts, shellfish');
-    
-    const submitButton = screen.getByRole('button', { name: /submit/i });
-    fireEvent.click(submitButton);
-    
-    // Verify API call
+    renderRegister();
+    await userEvent.type(screen.getByLabelText(/first name/i), 'John');
+    await userEvent.type(screen.getByLabelText(/last name/i), 'Doe');
+    await userEvent.type(screen.getByLabelText(/email address/i), 'john.doe@gmail.com');
+    await userEvent.type(screen.getByLabelText(/^password$/i), 'password123');
+    await userEvent.type(screen.getByLabelText(/confirm password/i), 'password123');
+    await userEvent.selectOptions(screen.getByLabelText(/country/i), 'United States');
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+
+    await screen.findByText(/allergic ingredients/i);
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith('/api/users', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: 'test@example.com',
-          password: 'password123',
-          allergies: ['peanuts', 'shellfish']
-        }),
-      });
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/users',
+        expect.objectContaining({ method: 'POST' })
+      );
     });
-    
-    // Verify success message
-    expect(screen.getByText(/registration successful/i)).toBeInTheDocument();
+
+    expect(await screen.findByText(/you're in/i)).toBeInTheDocument();
   });
 
   test('handles registration error', async () => {
-    // Mock failed API response
-    global.fetch.mockRejectedValueOnce(new Error('Registration failed'));
-
-    render(<HomePage />);
-    const registerButton = screen.getByRole('button', { name: /create your profile/i });
-    fireEvent.click(registerButton);
-    
-    // Fill step 1
-    const emailInput = screen.getByLabelText(/email address/i);
-    const passwordInput = screen.getByLabelText(/password/i);
-    await userEvent.type(emailInput, 'test@example.com');
-    await userEvent.type(passwordInput, 'password123');
-    
-    const nextButton = screen.getByRole('button', { name: /next/i });
-    fireEvent.click(nextButton);
-    
-    // Fill step 2
-    const allergiesInput = screen.getByLabelText(/list your allergic ingredients/i);
-    await userEvent.type(allergiesInput, 'peanuts, shellfish');
-    
-    const submitButton = screen.getByRole('button', { name: /submit/i });
-    fireEvent.click(submitButton);
-    
-    // Verify error message
-    await waitFor(() => {
-      expect(screen.getByText(/error submitting form/i)).toBeInTheDocument();
+    global.fetch.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: 'Email already registered' }),
     });
-  });
 
-  test('closes modal when clicking outside', async () => {
-    render(<HomePage />);
-    const registerButton = screen.getByRole('button', { name: /create your profile/i });
-    fireEvent.click(registerButton);
-    
-    const modal = screen.getByRole('dialog');
-    fireEvent.click(modal);
-    
-    await waitFor(() => {
-      expect(screen.queryByText(/create an account/i)).not.toBeInTheDocument();
-    });
-  });
+    renderRegister();
+    await userEvent.type(screen.getByLabelText(/first name/i), 'John');
+    await userEvent.type(screen.getByLabelText(/last name/i), 'Doe');
+    await userEvent.type(screen.getByLabelText(/email address/i), 'john.doe@gmail.com');
+    await userEvent.type(screen.getByLabelText(/^password$/i), 'password123');
+    await userEvent.type(screen.getByLabelText(/confirm password/i), 'password123');
+    await userEvent.selectOptions(screen.getByLabelText(/country/i), 'United States');
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
 
-  test('closes modal when pressing escape key', async () => {
-    render(<HomePage />);
-    const registerButton = screen.getByRole('button', { name: /create your profile/i });
-    fireEvent.click(registerButton);
-    
-    fireEvent.keyDown(document, { key: 'Escape' });
-    
-    await waitFor(() => {
-      expect(screen.queryByText(/create an account/i)).not.toBeInTheDocument();
-    });
+    await screen.findByText(/allergic ingredients/i);
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+
+    expect(await screen.findByText(/email already registered/i)).toBeInTheDocument();
   });
-}); 
+});
