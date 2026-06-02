@@ -4,6 +4,12 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
+const ALLOWED_EMAIL_DOMAINS = [
+  'gmail.com','outlook.com','hotmail.com','yahoo.com','icloud.com',
+  'live.com','msn.com','protonmail.com','aol.com','mail.com',
+  'zoho.com','yandex.com','me.com','googlemail.com',
+];
+
 const app = express();
 
 // Middleware
@@ -21,7 +27,7 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [/^\S+@\S+\.\S+$/, 'Invalid email format'],
+      match: [/^[^\s@]+@[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/, 'Invalid email format'],
     },
     password: { type: String, required: true },
     country:  { type: String, required: true, trim: true },
@@ -62,8 +68,12 @@ app.post('/api/users', async (req, res) => {
   if (!country) {
     return res.status(400).json({ error: 'Country is required' });
   }
-  if (!/^\S+@\S+\.\S+$/.test(email)) {
+  if (!/^[^\s@]+@[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/.test(email)) {
     return res.status(400).json({ error: 'Invalid email format' });
+  }
+  const emailDomain = email.toLowerCase().split('@')[1];
+  if (!ALLOWED_EMAIL_DOMAINS.includes(emailDomain)) {
+    return res.status(400).json({ error: 'Email domain not accepted. Please use a valid provider (e.g. gmail.com, outlook.com)' });
   }
   if (password.length < 8) {
     return res.status(400).json({ error: 'Password must be at least 8 characters' });
@@ -129,7 +139,7 @@ app.post('/api/users/login', async (req, res) => {
 
     res.json({
       token,
-      user: { _id: user._id, email: user.email, allergies: user.allergies },
+      user: { _id: user._id, email: user.email, firstName: user.firstName, lastName: user.lastName, allergies: user.allergies },
     });
   } catch (err) {
     res.status(500).json({ error: 'Login failed' });

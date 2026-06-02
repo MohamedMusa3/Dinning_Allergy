@@ -16,6 +16,12 @@ const COUNTRIES = [
   'United Kingdom','United States','Venezuela','Vietnam','Yemen','Zimbabwe',
 ];
 
+const ALLOWED_EMAIL_DOMAINS = [
+  'gmail.com','outlook.com','hotmail.com','yahoo.com','icloud.com',
+  'live.com','msn.com','protonmail.com','aol.com','mail.com',
+  'zoho.com','yandex.com','me.com','googlemail.com',
+];
+
 const COMMON_ALLERGENS = [
   'Peanuts','Tree Nuts','Milk','Eggs','Wheat','Soy','Fish','Shellfish','Sesame',
 ];
@@ -44,6 +50,7 @@ const HomePage = () => {
     lastName: '',
     email: '',
     password: '',
+    confirmPassword: '',
     country: '',
     allergies: '',
   });
@@ -98,7 +105,7 @@ const HomePage = () => {
   const closeModal = () => {
     setIsModalOpen(false);
     setModalStep(1);
-    setFormData({ firstName: '', lastName: '', email: '', password: '', country: '', allergies: '' });
+    setFormData({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '', country: '', allergies: '' });
     setFieldErrors({});
     setError('');
     setSuccessMessage('');
@@ -195,15 +202,26 @@ const HomePage = () => {
     else if (!/^[a-zA-Z\s'-]+$/.test(formData.lastName.trim()))
       errors.lastName = 'Letters only';
 
-    if (!formData.email.trim())
+    if (!formData.email.trim()) {
       errors.email = 'Email is required';
-    else if (!/^\S+@\S+\.\S+$/.test(formData.email))
+    } else if (!/^[^\s@]+@[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/.test(formData.email)) {
       errors.email = 'Invalid email format';
+    } else {
+      const domain = formData.email.trim().split('@')[1]?.toLowerCase();
+      if (!ALLOWED_EMAIL_DOMAINS.includes(domain)) {
+        errors.email = `Email domain not accepted. Please use a valid provider (e.g. gmail.com, outlook.com)`;
+      }
+    }
 
     if (!formData.password)
       errors.password = 'Password is required';
     else if (formData.password.length < 8)
       errors.password = 'Must be at least 8 characters';
+
+    if (!formData.confirmPassword)
+      errors.confirmPassword = 'Please confirm your password';
+    else if (formData.password !== formData.confirmPassword)
+      errors.confirmPassword = 'Passwords do not match';
 
     if (!formData.country)
       errors.country = 'Please select your country';
@@ -409,6 +427,20 @@ const HomePage = () => {
                         </button>
                       </div>
                       {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="confirmPassword">Confirm Password</label>
+                      <input
+                        type="password"
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        value={formData.confirmPassword}
+                        onChange={handleInputChange}
+                        placeholder="Re-enter your password"
+                        className={fieldErrors.confirmPassword ? 'input-error' : ''}
+                      />
+                      {fieldErrors.confirmPassword && <span className="field-error">{fieldErrors.confirmPassword}</span>}
                     </div>
 
                     <div className="form-group">
