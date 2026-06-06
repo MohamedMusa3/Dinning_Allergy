@@ -42,13 +42,17 @@ export const AuthProvider = ({ children }) => {
       throw new Error(data.error || 'Invalid email or password.');
     }
     const loggedIn = {
-      firstName: data.firstName,
-      lastName: data.lastName,
+      firstName: data.user?.firstName ?? data.firstName,
+      lastName: data.user?.lastName ?? data.lastName,
       email: email.trim(),
       token: data.token,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(loggedIn));
     setUser(loggedIn);
+    if (data.user?.allergies?.length) {
+      localStorage.setItem(ALLERGIES_KEY, JSON.stringify(data.user.allergies));
+      setAllergies(data.user.allergies);
+    }
     return loggedIn;
   }, []);
 

@@ -1,208 +1,151 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { IoFilter, IoSwapVertical } from 'react-icons/io5';
-import SearchBar from '../components/ui/SearchBar';
-import RestaurantCard from '../components/restaurants/RestaurantCard';
-import { RestaurantCardSkeleton } from '../components/ui/Skeleton';
-import AnimatedSection from '../components/ui/AnimatedSection';
-import { MOCK_RESTAURANTS } from '../data/mockRestaurants';
+import ImmersiveMap from '../components/map/ImmersiveMap';
+import FloatingMapSearch from '../components/discovery/FloatingMapSearch';
+import MapMapControls from '../components/discovery/MapMapControls';
+import RestaurantCarousel from '../components/discovery/RestaurantCarousel';
+import RestaurantBottomSheet from '../components/discovery/RestaurantBottomSheet';
+import { useRestaurants } from '../hooks/useRestaurants';
 import { useAuth } from '../context/AuthContext';
+import { getDirectionsUrl } from '../utils/geo';
+import env from '../config/env';
 
-const SORT_OPTIONS = [
-  { value: 'score', label: 'Safety Score' },
-  { value: 'rating', label: 'Rating' },
-  { value: 'distance', label: 'Distance' },
-  { value: 'name', label: 'Name' },
-];
+const CAROUSEL_OFFSET = { closed: 20, peek: 300, expanded: 20, full: 20 };
 
 const RestaurantsPage = () => {
-  const [searchParams] = useSearchParams();
-  const { addRecentRestaurant } = useAuth();
-  const [query, setQuery] = useState(searchParams.get('q') || '');
-  const [sortBy, setSortBy] = useState('score');
-  const [filterTag, setFilterTag] = useState(searchParams.get('category') || '');
-  const [loading, setLoading] = useState(true);
-  const [showFilters, setShowFilters] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { addRecentRestaurant, allergies, user } = useAuth();
+  const [mapTheme, setMapTheme] = useState('light');
+  const [sheetSnap, setSheetSnap] = useState('closed');
+  const [locateTrigger, setLocateTrigger] = useState(0);
+  const [, setMapInstance] = useState(null);
+
+  const {
+    restaurants,
+    loading,
+    query,
+    setQuery,
+    cuisine,
+    setCuisine,
+    allergyFriendlyOnly,
+    setAllergyFriendlyOnly,
+    minAllergyScore,
+    setMinAllergyScore,
+    cuisineOptions,
+    selectedId,
+    setSelectedId,
+    selectedRestaurant,
+    userLocation,
+  } = useRestaurants({
+    query: searchParams.get('q') || '',
+    filterTag: searchParams.get('category') || '',
+  });
 
   useEffect(() => {
-    setQuery(searchParams.get('q') || '');
-    const cat = searchParams.get('category');
-    if (cat) setFilterTag(cat);
-  }, [searchParams]);
+    const q = searchParams.get('q');
+    if (q != null) setQuery(q);
+  }, [searchParams, setQuery]);
 
-  useEffect(() => {
-    setLoading(true);
-    const timer = setTimeout(() => setLoading(false), 800);
-    return () => clearTimeout(timer);
-  }, [query, sortBy, filterTag]);
+  const handleSelect = useCallback(
+    (id) => {
+      setSelectedId(id);
+      setSheetSnap('peek');
+    },
+    [setSelectedId]
+  );
 
-  const allTags = useMemo(() => {
-    const tags = new Set();
-    MOCK_RESTAURANTS.forEach((r) => r.tags.forEach((t) => tags.add(t)));
-    return Array.from(tags);
-  }, []);
+  const handleSearchChange = (value) => {
+    setQuery(value);
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('q', value);
+    else next.delete('q');
+    setSearchParams(next, { replace: true });
+  };
 
-  const filtered = useMemo(() => {
-    let results = [...MOCK_RESTAURANTS];
-
-    if (query.trim()) {
-      const q = query.toLowerCase();
-      results = results.filter(
-        (r) =>
-          r.name.toLowerCase().includes(q) ||
-          r.cuisine.toLowerCase().includes(q) ||
-          r.tags.some((t) => t.toLowerCase().includes(q))
+  const handleDirections = () => {
+    if (selectedRestaurant?.lat != null) {
+      window.open(
+        getDirectionsUrl(selectedRestaurant.lat, selectedRestaurant.lng),
+        '_blank',
+        'noopener,noreferrer'
       );
     }
+  };
 
-    if (filterTag) {
-      const f = filterTag.toLowerCase();
-      results = results.filter(
-        (r) =>
-          r.tags.some((t) => t.toLowerCase().includes(f)) ||
-          r.cuisine.toLowerCase().includes(f)
-      );
-    }
-
-    results.sort((a, b) => {
-      switch (sortBy) {
-        case 'rating':
-          return b.rating - a.rating;
-        case 'distance':
-          return parseFloat(a.distance) - parseFloat(b.distance);
-        case 'name':
-          return a.name.localeCompare(b.name);
-        default:
-          return b.allergyScore - a.allergyScore;
-      }
-    });
-
-    return results;
-  }, [query, sortBy, filterTag]);
+  const showCarousel = sheetSnap === 'closed' || sheetSnap === 'peek';
+  const carouselBottom = CAROUSEL_OFFSET[sheetSnap] ?? 20;
 
   return (
-    <div className="bg-primary-beige min-h-screen">
-      <section className="bg-white border-b border-accent-gray/50 py-10">
-        <div className="section-container">
-          <AnimatedSection>
-            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-2">
-              Browse Restaurants
-            </h1>
-            <p className="text-gray-600 mb-6">
-              {filtered.length} sample restaurant{filtered.length !== 1 ? 's' : ''} found
-              {query && ` for "${query}"`}
-            </p>
-            <SearchBar
-              value={query}
-              onChange={setQuery}
-              placeholder="Search by name, cuisine, or dietary tag..."
-              size="lg"
-            />
-          </AnimatedSection>
-        </div>
-      </section>
-
-      <div className="section-container py-8">
-        {/* Filters bar */}
-        <div className="flex flex-wrap items-center gap-3 mb-8">
-          <button
-            type="button"
-            onClick={() => setShowFilters(!showFilters)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border-2 border-accent-gray hover:border-primary-green transition-colors font-medium text-sm"
-            aria-expanded={showFilters}
-          >
-            <IoFilter aria-hidden />
-            Filters
-          </button>
-
-          <div className="flex items-center gap-2">
-            <IoSwapVertical className="w-5 h-5 text-primary-green" aria-hidden />
-            <label htmlFor="sort-select" className="sr-only">Sort by</label>
-            <select
-              id="sort-select"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="px-4 py-2.5 rounded-xl bg-white border-2 border-accent-gray text-sm font-medium cursor-pointer focus:border-primary-green focus:outline-none"
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  Sort: {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {filterTag && (
-            <button
-              type="button"
-              onClick={() => setFilterTag('')}
-              className="px-3 py-1.5 rounded-full bg-primary-green/10 text-primary-green text-sm font-medium hover:bg-primary-green/20"
-            >
-              Clear: {filterTag} ×
-            </button>
-          )}
-        </div>
-
-        {showFilters && (
+    <div className="relative w-full h-[100dvh] overflow-hidden bg-gray-900">
+      {loading && (
+        <div className="absolute inset-0 z-[20] bg-primary-bisque/80 backdrop-blur-sm flex items-center justify-center">
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            className="mb-8 p-4 glass-panel rounded-2xl"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-center"
           >
-            <p className="text-sm font-semibold text-gray-700 mb-3">Filter by tag</p>
-            <div className="flex flex-wrap gap-2">
-              {allTags.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => setFilterTag(filterTag === tag ? '' : tag)}
-                  className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-colors ${
-                    filterTag === tag
-                      ? 'bg-primary-green text-white border-primary-green'
-                      : 'bg-white border-accent-gray hover:border-primary-green'
-                  }`}
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
+            <div className="w-12 h-12 border-4 border-primary-green/30 border-t-primary-green rounded-full animate-spin mx-auto mb-4" />
+            <p className="font-semibold text-gray-800">Loading {env.cityName} restaurants…</p>
           </motion.div>
-        )}
+        </div>
+      )}
 
-        {/* Results grid */}
-        {loading ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true" aria-label="Loading restaurants">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <RestaurantCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-20 glass-panel rounded-3xl">
-            <p className="text-xl font-semibold text-gray-900 mb-2">No restaurants found</p>
-            <p className="text-gray-600">Try adjusting your search or filters</p>
-          </div>
-        ) : (
-          <motion.div
-            className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6"
-            layout
-          >
-            {filtered.map((restaurant, i) => (
-              <motion.div
-                key={restaurant.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05 }}
-              >
-                <RestaurantCard
-                  restaurant={restaurant}
-                  onView={addRecentRestaurant}
-                />
-              </motion.div>
-            ))}
-          </motion.div>
-        )}
-      </div>
+      <ImmersiveMap
+        restaurants={restaurants}
+        selectedRestaurant={selectedRestaurant}
+        selectedId={selectedId}
+        onSelectRestaurant={handleSelect}
+        userLocation={userLocation}
+        mapTheme={mapTheme}
+        flyToUserTrigger={locateTrigger}
+        onMapReady={setMapInstance}
+      />
+
+      <FloatingMapSearch
+        query={query}
+        onQueryChange={handleSearchChange}
+        cuisine={cuisine}
+        onCuisineChange={setCuisine}
+        cuisineOptions={cuisineOptions}
+        allergyFriendlyOnly={allergyFriendlyOnly}
+        onAllergyFriendlyChange={setAllergyFriendlyOnly}
+        minAllergyScore={minAllergyScore}
+        onMinAllergyScoreChange={setMinAllergyScore}
+        resultCount={restaurants.length}
+        cityName={env.cityName}
+      />
+
+      <MapMapControls
+        onLocate={() => setLocateTrigger((n) => n + 1)}
+        mapTheme={mapTheme}
+        onToggleTheme={() => setMapTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onDirections={handleDirections}
+        hasSelection={!!selectedRestaurant}
+      />
+
+      {showCarousel && (
+        <RestaurantCarousel
+          restaurants={restaurants}
+          selectedId={selectedId}
+          onSelect={handleSelect}
+          loading={loading}
+          bottomOffset={carouselBottom}
+        />
+      )}
+
+      <RestaurantBottomSheet
+        restaurant={selectedRestaurant}
+        snap={sheetSnap}
+        onSnapChange={(s) => {
+          setSheetSnap(s);
+          if (s === 'closed') setSelectedId(null);
+        }}
+        userAllergies={allergies}
+        token={user?.token}
+        onViewRestaurant={addRecentRestaurant}
+        mapTheme={mapTheme}
+      />
     </div>
   );
 };

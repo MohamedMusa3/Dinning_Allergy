@@ -146,6 +146,38 @@ app.post('/api/users/login', async (req, res) => {
   }
 });
 
+// ── Restaurant & menu routes (seed data — ready for MongoDB models) ─────────
+const restaurantSeed = require('./data/restaurants');
+
+app.get('/api/restaurants', (req, res) => {
+  res.json({
+    restaurants: restaurantSeed.restaurants,
+    source: 'backend',
+    city: 'Rochester, NY',
+  });
+});
+
+app.get('/api/restaurants/:id', (req, res) => {
+  const restaurant = restaurantSeed.restaurants.find((r) => r.id === req.params.id);
+  if (!restaurant) {
+    return res.status(404).json({ error: 'Restaurant not found' });
+  }
+  res.json(restaurant);
+});
+
+app.get('/api/restaurants/:id/menu', (req, res) => {
+  const restaurant = restaurantSeed.restaurants.find((r) => r.id === req.params.id);
+  if (!restaurant) {
+    return res.status(404).json({ error: 'Restaurant not found' });
+  }
+  const items = restaurantSeed.menus[req.params.id] || restaurantSeed.menus.default;
+  res.json({
+    restaurantId: req.params.id,
+    items,
+    source: 'backend',
+  });
+});
+
 // Root route
 app.get('/', (req, res) => {
   res.send('Backend server is running!');

@@ -22,7 +22,7 @@ const navLinks = [
   { to: '/#about', label: 'About', hash: true },
 ];
 
-const Navbar = () => {
+const Navbar = ({ mapMode = false }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -64,6 +64,33 @@ const Navbar = () => {
         ? 'text-primary-orange font-semibold'
         : 'text-accent-gray-dark hover:text-primary-orange'
     }`;
+
+  if (mapMode) {
+    return (
+      <header className="absolute top-0 left-0 right-0 z-[45] pointer-events-none">
+        <nav
+          className="section-container py-3 flex items-center justify-between gap-3 pointer-events-auto"
+          aria-label="Map navigation"
+        >
+          <Logo size="sm" variant="contained" className="min-w-0" />
+          <div className="flex items-center gap-2">
+            {isAuthenticated ? (
+              <Link
+                to="/dashboard"
+                className="px-3 py-2 rounded-xl bg-white/90 backdrop-blur-md shadow-soft text-sm font-semibold text-primary-green"
+              >
+                {user?.firstName}
+              </Link>
+            ) : (
+              <Button size="sm" onClick={() => navigate('/login')}>
+                Sign In
+              </Button>
+            )}
+          </div>
+        </nav>
+      </header>
+    );
+  }
 
   return (
     <header

@@ -13,28 +13,29 @@ const pageVariants = {
 const Layout = ({ showFooter = true }) => {
   const location = useLocation();
   const isAuthPage = ['/login', '/register'].includes(location.pathname);
+  const isMapDiscovery = location.pathname === '/restaurants';
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className={`min-h-screen flex flex-col ${isMapDiscovery ? 'h-[100dvh] overflow-hidden' : ''}`}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      {!isAuthPage && <Navbar />}
+      {!isAuthPage && <Navbar mapMode={isMapDiscovery} />}
       <AnimatePresence mode="wait">
         <motion.main
           id="main-content"
           key={location.pathname}
-          variants={pageVariants}
-          initial="initial"
-          animate="animate"
-          exit="exit"
+          variants={isMapDiscovery ? undefined : pageVariants}
+          initial={isMapDiscovery ? false : 'initial'}
+          animate={isMapDiscovery ? undefined : 'animate'}
+          exit={isMapDiscovery ? undefined : 'exit'}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="flex-1"
+          className={`flex-1 ${isMapDiscovery ? 'relative overflow-hidden' : ''}`}
         >
           <Outlet />
         </motion.main>
       </AnimatePresence>
-      {showFooter && !isAuthPage && <Footer />}
+      {showFooter && !isAuthPage && !isMapDiscovery && <Footer />}
     </div>
   );
 };

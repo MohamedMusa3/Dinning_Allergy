@@ -36,4 +36,39 @@
   .accent-bar {
     @apply h-1 w-16 rounded-full bg-gradient-to-r from-primary-orange via-primary-gold to-primary-green mx-auto;
   }
+
+  .leaflet-container {
+    @apply font-sans z-0;
+  }
+
+  .leaflet-popup-content-wrapper {
+    @apply rounded-xl shadow-card;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  .daa-map-tooltip {
+    @apply font-sans text-xs font-semibold border-0 px-2 py-1 rounded-lg shadow-soft;
+  }
+
+  .marker-cluster-small,
+  .marker-cluster-medium,
+  .marker-cluster-large {
+    background: rgba(85, 107, 47, 0.25) !important;
+  }
+
+  .marker-cluster-small div,
+  .marker-cluster-medium div,
+  .marker-cluster-large div {
+    background: #556b2f !important;
+    color: white !important;
+    font-weight: 700;
+  }
 }
