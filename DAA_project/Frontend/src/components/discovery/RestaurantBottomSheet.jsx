@@ -62,7 +62,7 @@ const RestaurantBottomSheet = ({
 
   useEffect(() => {
     if (restaurant) onViewRestaurant?.(restaurant);
-  }, [restaurant?.id, onViewRestaurant, restaurant]);
+  }, [restaurant?.id, onViewRestaurant]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const score = restaurant?.personalizedScore ?? restaurant?.allergyScore;
 

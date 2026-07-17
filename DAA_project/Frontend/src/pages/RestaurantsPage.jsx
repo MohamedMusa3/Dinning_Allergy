@@ -93,7 +93,7 @@ const RestaurantsPage = () => {
 
       <ImmersiveMap
         restaurants={restaurants}
-        selectedRestaurant={selectedRestaurant}
+        selectedRestaurant={selectedId ? selectedRestaurant : null}
         selectedId={selectedId}
         onSelectRestaurant={handleSelect}
         userLocation={userLocation}

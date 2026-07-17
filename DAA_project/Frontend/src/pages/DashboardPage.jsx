@@ -8,22 +8,54 @@ import {
   IoTrendingUp,
   IoAdd,
   IoMap,
+  IoClose,
+  IoCheckmarkCircle,
 } from 'react-icons/io5';
 import { useAuth } from '../context/AuthContext';
 import { MOCK_MENU_ITEMS } from '../data/mockRestaurants';
+import { COMMON_ALLERGENS } from '../data/constants';
 import { fetchRestaurants, sortRestaurants } from '../services/restaurantService';
 import { useGeolocation } from '../hooks/useGeolocation';
 import AllergenIcon from '../components/icons/AllergenIcon';
+import AllergenTag from '../components/ui/AllergenTag';
 import Button from '../components/ui/Button';
 import RestaurantCard from '../components/restaurants/RestaurantCard';
 import AnimatedSection, { StaggerContainer, StaggerItem } from '../components/ui/AnimatedSection';
 import Badge from '../components/ui/Badge';
 
 const DashboardPage = () => {
-  const { user, allergies, recentRestaurants, isAuthenticated, addRecentRestaurant } = useAuth();
+  const { user, allergies, updateAllergies, recentRestaurants, isAuthenticated, addRecentRestaurant } = useAuth();
   const navigate = useNavigate();
   const { location } = useGeolocation();
   const [recommended, setRecommended] = useState([]);
+  const [editing, setEditing] = useState(false);
+  const [editSelected, setEditSelected] = useState([]);
+  const [editCustom, setEditCustom] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  const openEditor = () => {
+    setEditSelected(allergies.filter((a) => COMMON_ALLERGENS.includes(a)));
+    setEditCustom(allergies.filter((a) => !COMMON_ALLERGENS.includes(a)).join(', '));
+    setSaved(false);
+    setEditing(true);
+  };
+
+  const toggleAllergen = (allergen) => {
+    setEditSelected((prev) =>
+      prev.includes(allergen) ? prev.filter((a) => a !== allergen) : [...prev, allergen]
+    );
+  };
+
+  const handleSave = () => {
+    const customList = editCustom.split(',').map((s) => s.trim()).filter(Boolean);
+    const combined = [...editSelected, ...customList.filter((c) => !editSelected.includes(c))];
+    updateAllergies(combined);
+    setSaved(true);
+    setTimeout(() => {
+      setSaved(false);
+      setEditing(false);
+    }, 1000);
+  };
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -103,20 +135,74 @@ const DashboardPage = () => {
         <AnimatedSection>
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold text-gray-900">Your Allergy Profile</h2>
-            <Link to="/register">
-              <Button variant="ghost" size="sm">
+            {!editing && (
+              <Button variant="ghost" size="sm" onClick={openEditor}>
                 <IoAdd className="w-4 h-4" aria-hidden />
-                Update
+                {allergies.length === 0 ? 'Add Allergies' : 'Update'}
               </Button>
-            </Link>
+            )}
           </div>
 
-          {allergies.length === 0 ? (
+          {editing ? (
+            <div className="glass-panel rounded-3xl p-6 space-y-5">
+              <div>
+                <p className="text-sm font-semibold text-gray-700 mb-3">Select your allergens</p>
+                <div className="flex flex-wrap gap-2">
+                  {COMMON_ALLERGENS.map((allergen) => (
+                    <AllergenTag
+                      key={allergen}
+                      label={allergen}
+                      selected={editSelected.includes(allergen)}
+                      onClick={() => toggleAllergen(allergen)}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label htmlFor="custom-allergens" className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Other allergens
+                </label>
+                <textarea
+                  id="custom-allergens"
+                  value={editCustom}
+                  onChange={(e) => setEditCustom(e.target.value)}
+                  placeholder="e.g. Mustard, Lupin, Celery"
+                  rows={2}
+                  className="w-full px-3 py-2 rounded-xl border border-primary-gold/60 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-green resize-none"
+                />
+                <p className="mt-1 text-xs text-gray-500">Separate with commas</p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary-green text-white font-semibold text-sm hover:bg-primary-green/90 transition-colors"
+                >
+                  {saved ? (
+                    <>
+                      <IoCheckmarkCircle className="w-4 h-4" />
+                      Saved!
+                    </>
+                  ) : (
+                    'Save Changes'
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-2xl border border-accent-gray/50 text-gray-600 font-semibold text-sm hover:bg-white/60 transition-colors"
+                >
+                  <IoClose className="w-4 h-4" />
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : allergies.length === 0 ? (
             <div className="glass-panel rounded-3xl p-8 text-center">
               <p className="text-gray-600 mb-4">
-                No allergies added yet. Complete your profile to get personalized menu analysis.
+                No allergies added yet. Add your profile to get personalized menu analysis.
               </p>
-              <Button size="sm" onClick={() => navigate('/register')}>
+              <Button size="sm" onClick={openEditor}>
                 Add Allergies
               </Button>
             </div>

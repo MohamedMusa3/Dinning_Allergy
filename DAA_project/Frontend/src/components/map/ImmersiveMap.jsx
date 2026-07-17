@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useCallback } from 'react';
 import { MapContainer, TileLayer, CircleMarker, useMap } from 'react-leaflet';
-import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import env from '../../config/env';
 import MarkerClusterLayer from './MarkerClusterLayer';
@@ -18,23 +17,6 @@ const TILES = {
   },
 };
 
-function createPinIcon(selected, allergyFriendly) {
-  const bg = selected ? '#FF8C00' : allergyFriendly ? '#556B2F' : '#C62828';
-  const scale = selected ? 1.15 : 1;
-  return L.divIcon({
-    className: 'daa-pin-icon',
-    html: `<div style="
-      width:28px;height:28px;
-      background:${bg};
-      border:3px solid white;
-      border-radius:50% 50% 50% 0;
-      transform: rotate(-45deg) scale(${scale});
-      box-shadow:0 4px 12px rgba(0,0,0,.25);
-    "></div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 28],
-  });
-}
 
 function MapController({
   selectedRestaurant,
@@ -88,14 +70,8 @@ const ImmersiveMap = ({
     () =>
       restaurants
         .filter((r) => r.lat != null && r.lng != null)
-        .map((r) => ({
-          restaurant: r,
-          icon: createPinIcon(
-            r.id === selectedId,
-            r.allergyFriendly || (r.personalizedScore ?? r.allergyScore) >= 85
-          ),
-        })),
-    [restaurants, selectedId]
+        .map((r) => ({ restaurant: r })),
+    [restaurants]
   );
 
   const handleMarkerClick = useCallback(
